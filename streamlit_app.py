@@ -78,16 +78,28 @@ def gun_adi(g):
     return f"{g.day} {AYLAR[g.month - 1]}"
 
 
+def sifre_coz(veri):
+    """Şifreli Excel'i açar; hata iletisi nedeni söyler, anahtarı göstermez."""
+    if "veri_anahtari" not in st.secrets:
+        raise ValueError(f"Streamlit Secrets alanında `veri_anahtari` satırı yok "
+                         f"(kayıtlı satır sayısı: {len(st.secrets)}, 2 olmalı).")
+    anahtar = str(st.secrets["veri_anahtari"]).strip().strip("\"'“”").strip()
+    try:
+        cozucu = Fernet(anahtar)
+    except ValueError:
+        raise ValueError(f"`veri_anahtari` eksik ya da bozuk kopyalanmış "
+                         f"({len(anahtar)} karakter, 44 olmalı).") from None
+    try:
+        return cozucu.decrypt(veri)
+    except InvalidToken:
+        raise ValueError("`veri_anahtari` biçimi doğru ama bu dosyanın anahtarı değil.") from None
+
+
 @st.cache_data(show_spinner="Excel okunuyor…")
 def yukle(yol, degisim):  # degisim (dosya zamanı) önbelleği tazeler
     if not yol.endswith(".enc"):
         return vo.oku(yol)
-    try:
-        acik = Fernet(str(st.secrets["veri_anahtari"])).decrypt(Path(yol).read_bytes())
-    except (KeyError, ValueError, InvalidToken):
-        raise ValueError("Veri anahtarı eksik ya da yanlış. Streamlit ayarlarında "
-                         "`veri_anahtari` değerini kontrol edin.") from None
-    return vo.oku(io.BytesIO(acik))
+    return vo.oku(io.BytesIO(sifre_coz(Path(yol).read_bytes())))
 
 
 def dosyalar():
