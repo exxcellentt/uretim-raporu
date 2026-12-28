@@ -184,6 +184,13 @@ def tabloyu_yaz(df, ondalik=0):
 # ---------- Sayfa ----------
 giris()
 
+# Dar pencerede gösterge kutuları kesilmek yerine alt satıra geçsin
+st.html("""<style>
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {flex-wrap: wrap;}
+[data-testid="stColumn"]:has([data-testid="stMetric"]) {min-width: 235px;}
+[data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * {white-space: normal; overflow: visible;}
+</style>""")
+
 liste = dosyalar()
 if not liste:
     st.error("Excel dosyası bulunamadı. Aylık tabloyu `veri` klasörüne koyun.")
