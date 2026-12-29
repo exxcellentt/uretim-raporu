@@ -250,155 +250,161 @@ hat_ozet = pd.DataFrame([{
 } for h, g in H.groupby("hat")])
 
 s1, s2, s3, s4, s5 = st.tabs(["Genel bakış", "Kompozit hatlar", "Fire ve duruş",
-                              "Boya hattı", "Diğer hatlar"])
+                              "Boya hattı", "Diğer hatlar"], key="sekme", on_change="rerun")
+# Yalnızca açık sekme çizilir; gizli sekmelerin grafikleri her filtrede yenilenip ekranı yavaşlatmasın.
 
-with s1:
-    k = st.columns(4)
-    k[0].metric("Kompozit sağlam üretim", f"{tr(uretim)} m²", border=True)
-    yil = vo.yil_degeri(R, "FİRE (%)")
-    fark = oran - yil if tam and yil and oran is not None else None
-    k[1].metric("Kompozit fire oranı", yz(oran, 2),
-                delta=None if fark is None else f"{tr(fark, 2)} puan · yıl {yz(yil, 2)}",
-                delta_color="inverse", border=True)
-    k[2].metric("Boya hattı üretimi", f"{tr(B.kg.sum())} kg", border=True)
-    k[3].metric("Nedeni yazılı kompozit duruş", f"{tr(nedenli.dk.sum() / 60)} saat", border=True)
+if s1.open:
+    with s1:
+        k = st.columns(4)
+        k[0].metric("Kompozit sağlam üretim", f"{tr(uretim)} m²", border=True)
+        yil = vo.yil_degeri(R, "FİRE (%)")
+        fark = oran - yil if tam and yil and oran is not None else None
+        k[1].metric("Kompozit fire oranı", yz(oran, 2),
+                    delta=None if fark is None else f"{tr(fark, 2)} puan · yıl {yz(yil, 2)}",
+                    delta_color="inverse", border=True)
+        k[2].metric("Boya hattı üretimi", f"{tr(B.kg.sum())} kg", border=True)
+        k[3].metric("Nedeni yazılı kompozit duruş", f"{tr(nedenli.dk.sum() / 60)} saat", border=True)
 
-    if uretim:
-        st.subheader("Öne çıkanlar")
-        toplam_gun = H.groupby("gun")[["uretim", "fire"]].sum()
-        toplam_gun = toplam_gun[toplam_gun.uretim > 0]
-        toplam_gun["oran"] = 100 * toplam_gun.fire / (toplam_gun.uretim + toplam_gun.fire)
-        en_iyi, en_kotu = toplam_gun.uretim.idxmax(), toplam_gun.oran.idxmax()
-        maddeler = [
-            f"En yüksek üretim **{gun_adi(en_iyi)}** günü: {tr(toplam_gun.uretim[en_iyi])} m².",
-            f"En yüksek fire oranı **{gun_adi(en_kotu)}** günü: {yz(toplam_gun.oran[en_kotu])}.",
-        ]
-        dolu = hat_ozet[hat_ozet["Sağlam üretim (m²)"] > 0]
-        if len(dolu) > 1:
-            z = dolu.loc[dolu["Fire %"].idxmax()]
-            maddeler.append(f"Fire oranı en yüksek hat **{z['Hat']}**: {yz(z['Fire %'])}.")
-        if len(F):
-            g = F.groupby("grup").m2.sum()
-            maddeler.append(f"Firenin en büyük kaynağı **{g.idxmax()}**: "
-                            f"{tr(g.max())} m² ({yz(100 * g.max() / g.sum(), 0)}).")
-        if nedenli.dk.sum():
-            g = nedenli.groupby("neden").dk.sum()
-            maddeler.append(f"Nedeni yazılı duruşta ilk sıra **{g.idxmax()}**: "
-                            f"{tr(g.max() / 60)} saat ({yz(100 * g.max() / g.sum(), 0)}).")
-        st.markdown("\n".join(f"- {m}" for m in maddeler))
+        if uretim:
+            st.subheader("Öne çıkanlar")
+            toplam_gun = H.groupby("gun")[["uretim", "fire"]].sum()
+            toplam_gun = toplam_gun[toplam_gun.uretim > 0]
+            toplam_gun["oran"] = 100 * toplam_gun.fire / (toplam_gun.uretim + toplam_gun.fire)
+            en_iyi, en_kotu = toplam_gun.uretim.idxmax(), toplam_gun.oran.idxmax()
+            maddeler = [
+                f"En yüksek üretim **{gun_adi(en_iyi)}** günü: {tr(toplam_gun.uretim[en_iyi])} m².",
+                f"En yüksek fire oranı **{gun_adi(en_kotu)}** günü: {yz(toplam_gun.oran[en_kotu])}.",
+            ]
+            dolu = hat_ozet[hat_ozet["Sağlam üretim (m²)"] > 0]
+            if len(dolu) > 1:
+                z = dolu.loc[dolu["Fire %"].idxmax()]
+                maddeler.append(f"Fire oranı en yüksek hat **{z['Hat']}**: {yz(z['Fire %'])}.")
+            if len(F):
+                g = F.groupby("grup").m2.sum()
+                maddeler.append(f"Firenin en büyük kaynağı **{g.idxmax()}**: "
+                                f"{tr(g.max())} m² ({yz(100 * g.max() / g.sum(), 0)}).")
+            if nedenli.dk.sum():
+                g = nedenli.groupby("neden").dk.sum()
+                maddeler.append(f"Nedeni yazılı duruşta ilk sıra **{g.idxmax()}**: "
+                                f"{tr(g.max() / 60)} saat ({yz(100 * g.max() / g.sum(), 0)}).")
+            st.markdown("\n".join(f"- {m}" for m in maddeler))
 
-    st.subheader("Günlük kompozit üretimi (m²)")
-    gunluk_sutun({h: H[H.hat == h].set_index("gun").uretim for h in sirali}, gunler, "g_uretim", "m²", HAT_RENK)
-    st.subheader("Hat karşılaştırması")
-    tabloyu_yaz(hat_ozet)
+        st.subheader("Günlük kompozit üretimi (m²)")
+        gunluk_sutun({h: H[H.hat == h].set_index("gun").uretim for h in sirali}, gunler, "g_uretim", "m²", HAT_RENK)
+        st.subheader("Hat karşılaştırması")
+        tabloyu_yaz(hat_ozet)
 
-with s2:
-    a, b = st.columns(2)
-    with a:
-        st.subheader("Ürün dağılımı (m²)")
-        yatay_sutun(U.groupby("urun").m2.sum(), "k_urun", "m²")
-    with b:
-        st.subheader("Hatlara göre üretim (m²)")
-        yatay_sutun(H.groupby("hat").uretim.sum(), "k_hat", "m²")
-    if len(U):
-        t = U.pivot_table(index="urun", columns="hat", values="m2", aggfunc="sum", fill_value=0)
-        t["Toplam"] = t.sum(axis=1)
-        tablo(t.sort_values("Toplam", ascending=False).reset_index().rename(columns={"urun": "Ürün"}),
-              etiket="Ürün ve hat tablosunu göster")
-    st.subheader("Günlük fire oranı (%)")
-    fig = go.Figure()
-    for h in sirali:
-        g = H[H.hat == h].set_index("gun").reindex(gunler)
-        y = [yuzde(f, u) if u else None for f, u in zip(g.fire, g.uretim)]
-        fig.add_scatter(x=gunler, y=y, name=h, mode="lines+markers", connectgaps=False,
-                        line=dict(color=HAT_RENK[h], width=2),
-                        marker=dict(size=8, line=dict(color="white", width=2)),
-                        hovertemplate=f"{h}: %%{{y:.1f}}<extra></extra>")
-    gun_ekseni(fig, gunler)
-    fig.update_xaxes(hoverformat="%d.%m.%Y")
-    fig.update_yaxes(rangemode="tozero")
-    fig.update_layout(hovermode="x unified")
-    ciz(fig, "k_oran", lejant=len(sirali) > 1, birim_y="Fire %")
-    gt = H.assign(oran=[yuzde(f, u) if u else None for f, u in zip(H.fire, H.uretim)])
-    gt = gt[gt.uretim > 0][["gun", "hat", "uretim", "fire", "oran"]]
-    gt["gun"] = gt.gun.map(gun_adi)
-    tablo(gt.rename(columns={"gun": "Gün", "hat": "Hat", "uretim": "Sağlam üretim (m²)",
-                             "fire": "Fire (m²)", "oran": "Fire %"}), etiket="Günlük tabloyu göster")
+if s2.open:
+    with s2:
+        a, b = st.columns(2)
+        with a:
+            st.subheader("Ürün dağılımı (m²)")
+            yatay_sutun(U.groupby("urun").m2.sum(), "k_urun", "m²")
+        with b:
+            st.subheader("Hatlara göre üretim (m²)")
+            yatay_sutun(H.groupby("hat").uretim.sum(), "k_hat", "m²")
+        if len(U):
+            t = U.pivot_table(index="urun", columns="hat", values="m2", aggfunc="sum", fill_value=0)
+            t["Toplam"] = t.sum(axis=1)
+            tablo(t.sort_values("Toplam", ascending=False).reset_index().rename(columns={"urun": "Ürün"}),
+                  etiket="Ürün ve hat tablosunu göster")
+        st.subheader("Günlük fire oranı (%)")
+        fig = go.Figure()
+        for h in sirali:
+            g = H[H.hat == h].set_index("gun").reindex(gunler)
+            y = [yuzde(f, u) if u else None for f, u in zip(g.fire, g.uretim)]
+            fig.add_scatter(x=gunler, y=y, name=h, mode="lines+markers", connectgaps=False,
+                            line=dict(color=HAT_RENK[h], width=2),
+                            marker=dict(size=8, line=dict(color="white", width=2)),
+                            hovertemplate=f"{h}: %%{{y:.1f}}<extra></extra>")
+        gun_ekseni(fig, gunler)
+        fig.update_xaxes(hoverformat="%d.%m.%Y")
+        fig.update_yaxes(rangemode="tozero")
+        fig.update_layout(hovermode="x unified")
+        ciz(fig, "k_oran", lejant=len(sirali) > 1, birim_y="Fire %")
+        gt = H.assign(oran=[yuzde(f, u) if u else None for f, u in zip(H.fire, H.uretim)])
+        gt = gt[gt.uretim > 0][["gun", "hat", "uretim", "fire", "oran"]]
+        gt["gun"] = gt.gun.map(gun_adi)
+        tablo(gt.rename(columns={"gun": "Gün", "hat": "Hat", "uretim": "Sağlam üretim (m²)",
+                                 "fire": "Fire (m²)", "oran": "Fire %"}), etiket="Günlük tabloyu göster")
 
-with s3:
-    a, b = st.columns([1.5, 1])
-    with a:
-        st.subheader("Fire kaynakları (m²)")
-        yatay_sutun(F.groupby("grup").m2.sum(), "f_grup", "m²")
-    with b:
-        st.subheader("Vardiyaya göre fire (m²)")
-        yatay_sutun(F.groupby("vardiya").m2.sum(), "f_vardiya", "m²")
-        st.caption("Vardiya bazında üretim Excel'de yok; bu yüzden vardiya fire oranı hesaplanamaz.")
-    st.subheader("En çok fire yaratan 10 neden (m²)")
-    ned = F.groupby(["grup", "neden"], as_index=False).m2.sum().sort_values("m2", ascending=False)
-    ilk10 = ned.head(10)
-    if len(ilk10):
-        toplam_f = ned.m2.sum()
-        yatay_sutun(ilk10.groupby("neden").m2.sum(), "f_neden", "m²", toplam=toplam_f)
-        st.caption(f"Bu 10 neden toplam firenin {yz(100 * ilk10.m2.sum() / toplam_f, 0)} kadarını oluşturur.")
-        tablo(ned.rename(columns={"grup": "Kaynak", "neden": "Neden", "m2": "Fire (m²)"}),
-              etiket="Tüm nedenleri göster")
-    st.divider()
-    st.subheader("Kompozit hat duruşları")
-    acik = D.merge(H[["gun", "hat", "kapali"]], on=["gun", "hat"])
-    kapali_gun = H.groupby("hat").kapali.sum()
-    sayim_acik = acik[(acik.neden == vo.SAYIM) & ~acik.kapali].dk.sum()
-    k = st.columns(3)
-    k[0].metric("Nedeni yazılı duruş", f"{tr(nedenli.dk.sum() / 60)} saat", border=True)
-    k[1].metric("Sayım farkı (çalışılan günlerde)", f"{tr(sayim_acik / 60)} saat", border=True)
-    k[2].metric("Üretim yapılmayan gün", " · ".join(f"{h}: {n}" for h, n in kapali_gun.items())
-                if len(kapali_gun) == 1 else f"{int(kapali_gun.sum())} hat-gün", border=True)
-    st.caption("“Sayım farkı” bir duruş nedeni belirtmediği için aşağıdaki grafiğe katılmaz. "
-               "Üretim yapılmayan gün, 24 saatin tamamı duruş yazılan gündür: "
-               + ", ".join(f"{h}: {int(n)}" for h, n in kapali_gun.items()) + ".")
-    yatay_sutun(nedenli.groupby("neden").dk.sum(), "d_neden", "dk")
-    st.caption("Birim: dakika")
-    dt_ = D.pivot_table(index="neden", columns="hat", values="dk", aggfunc="sum").reset_index()
-    tablo(dt_.rename(columns={"neden": "Duruş nedeni (dakika)"}), etiket="Hat bazında duruş tablosunu göster")
+if s3.open:
+    with s3:
+        a, b = st.columns([1.5, 1])
+        with a:
+            st.subheader("Fire kaynakları (m²)")
+            yatay_sutun(F.groupby("grup").m2.sum(), "f_grup", "m²")
+        with b:
+            st.subheader("Vardiyaya göre fire (m²)")
+            yatay_sutun(F.groupby("vardiya").m2.sum(), "f_vardiya", "m²")
+            st.caption("Vardiya bazında üretim Excel'de yok; bu yüzden vardiya fire oranı hesaplanamaz.")
+        st.subheader("En çok fire yaratan 10 neden (m²)")
+        ned = F.groupby(["grup", "neden"], as_index=False).m2.sum().sort_values("m2", ascending=False)
+        ilk10 = ned.head(10)
+        if len(ilk10):
+            toplam_f = ned.m2.sum()
+            yatay_sutun(ilk10.groupby("neden").m2.sum(), "f_neden", "m²", toplam=toplam_f)
+            st.caption(f"Bu 10 neden toplam firenin {yz(100 * ilk10.m2.sum() / toplam_f, 0)} kadarını oluşturur.")
+            tablo(ned.rename(columns={"grup": "Kaynak", "neden": "Neden", "m2": "Fire (m²)"}),
+                  etiket="Tüm nedenleri göster")
+        st.divider()
+        st.subheader("Kompozit hat duruşları")
+        acik = D.merge(H[["gun", "hat", "kapali"]], on=["gun", "hat"])
+        kapali_gun = H.groupby("hat").kapali.sum()
+        sayim_acik = acik[(acik.neden == vo.SAYIM) & ~acik.kapali].dk.sum()
+        k = st.columns(3)
+        k[0].metric("Nedeni yazılı duruş", f"{tr(nedenli.dk.sum() / 60)} saat", border=True)
+        k[1].metric("Sayım farkı (çalışılan günlerde)", f"{tr(sayim_acik / 60)} saat", border=True)
+        k[2].metric("Üretim yapılmayan gün", " · ".join(f"{h}: {n}" for h, n in kapali_gun.items())
+                    if len(kapali_gun) == 1 else f"{int(kapali_gun.sum())} hat-gün", border=True)
+        st.caption("“Sayım farkı” bir duruş nedeni belirtmediği için aşağıdaki grafiğe katılmaz. "
+                   "Üretim yapılmayan gün, 24 saatin tamamı duruş yazılan gündür: "
+                   + ", ".join(f"{h}: {int(n)}" for h, n in kapali_gun.items()) + ".")
+        yatay_sutun(nedenli.groupby("neden").dk.sum(), "d_neden", "dk")
+        st.caption("Birim: dakika")
+        dt_ = D.pivot_table(index="neden", columns="hat", values="dk", aggfunc="sum").reset_index()
+        tablo(dt_.rename(columns={"neden": "Duruş nedeni (dakika)"}), etiket="Hat bazında duruş tablosunu göster")
 
-with s4:
-    bo = yuzde(B.fire.sum(), B.kg.sum())
-    k = st.columns(4)
-    k[0].metric("Üretim", f"{tr(B.kg.sum())} kg", border=True)
-    k[1].metric("Metraj", f"{tr(B.metraj.sum())} m", border=True)
-    k[2].metric("Fire oranı", yz(bo, 2), border=True)
-    k[3].metric("Ortalama hat hızı", f"{tr(B.metraj.sum() / B.calisma_dk.sum(), 1)} m/dk"
-                if B.calisma_dk.sum() else "–", border=True)
-    st.subheader("Günlük boya üretimi (kg)")
-    gunluk_sutun({"Üretim": B.set_index("gun").kg}, gunler, "b_gun", "kg")
-    st.subheader("Fire nedenleri (kg)")
-    yatay_sutun(BF.groupby("neden").kg.sum(), "b_fire", "kg")
-    st.subheader("Duruş nedenleri (dakika)")
-    yatay_sutun(BD.groupby("neden").dk.sum(), "b_durus", "dk")
-    t = B[B.kg > 0].copy()
-    t["oran"] = 100 * t.fire / (t.fire + t.kg)
-    t["gun"] = t.gun.map(gun_adi)
-    tablo(t.rename(columns={"gun": "Gün", "kg": "Üretim (kg)", "metraj": "Metraj (m)", "fire": "Fire (kg)",
-                            "calisma_dk": "Çalışma (dk)", "durus_dk": "Duruş (dk)", "oran": "Fire %"}),
-          etiket="Günlük tabloyu göster")
+if s4.open:
+    with s4:
+        bo = yuzde(B.fire.sum(), B.kg.sum())
+        k = st.columns(4)
+        k[0].metric("Üretim", f"{tr(B.kg.sum())} kg", border=True)
+        k[1].metric("Metraj", f"{tr(B.metraj.sum())} m", border=True)
+        k[2].metric("Fire oranı", yz(bo, 2), border=True)
+        k[3].metric("Ortalama hat hızı", f"{tr(B.metraj.sum() / B.calisma_dk.sum(), 1)} m/dk"
+                    if B.calisma_dk.sum() else "–", border=True)
+        st.subheader("Günlük boya üretimi (kg)")
+        gunluk_sutun({"Üretim": B.set_index("gun").kg}, gunler, "b_gun", "kg")
+        st.subheader("Fire nedenleri (kg)")
+        yatay_sutun(BF.groupby("neden").kg.sum(), "b_fire", "kg")
+        st.subheader("Duruş nedenleri (dakika)")
+        yatay_sutun(BD.groupby("neden").dk.sum(), "b_durus", "dk")
+        t = B[B.kg > 0].copy()
+        t["oran"] = 100 * t.fire / (t.fire + t.kg)
+        t["gun"] = t.gun.map(gun_adi)
+        tablo(t.rename(columns={"gun": "Gün", "kg": "Üretim (kg)", "metraj": "Metraj (m)", "fire": "Fire (kg)",
+                                "calisma_dk": "Çalışma (dk)", "durus_dk": "Duruş (dk)", "oran": "Fire %"}),
+              etiket="Günlük tabloyu göster")
 
-with s5:
-    bolumler = list(X.bolum.unique())
-    k = st.columns(3)
-    for i, bl in enumerate(bolumler):
-        g = X[X.bolum == bl]
-        k[i % 3].metric(bl, f"{tr(g.miktar.sum())} {g.birim.iloc[0]}", border=True)
-    st.caption("Profil toplamlarına araiş hurdası, toz boya toplamına hurda dahildir.")
-    sec = st.segmented_control("Bölüm", bolumler, default=bolumler[0], key="bolum") or bolumler[0]
-    g = X[X.bolum == sec]
-    birim = g.birim.iloc[0]
-    st.subheader(f"{sec}: günlük toplam ({birim})")
-    gunluk_sutun({"Toplam": g.groupby("gun").miktar.sum()}, gunler, "x_gun", birim)
-    st.subheader(f"Kalemler ({birim})")
-    yatay_sutun(g.groupby("kalem").miktar.sum(), "x_kalem", birim)
-    st.subheader("Ay ve yıl toplamları")
-    oz = R.ozet.copy()
-    oz["bolum"] = [f"{x} · {y}" if y else x for x, y in zip(oz.bolum, oz.urun)]
-    tablo(oz.drop(columns="urun").rename(columns={"bolum": "Bölüm", "gosterge": "Gösterge",
-                                                "ay": "Ay", "yil": "Yılbaşından beri"}),
-          ondalik=1, etiket="ÜRETİM RAPORU sayfasını göster (gün filtresinden etkilenmez)")
+if s5.open:
+    with s5:
+        bolumler = list(X.bolum.unique())
+        k = st.columns(3)
+        for i, bl in enumerate(bolumler):
+            g = X[X.bolum == bl]
+            k[i % 3].metric(bl, f"{tr(g.miktar.sum())} {g.birim.iloc[0]}", border=True)
+        st.caption("Profil toplamlarına araiş hurdası, toz boya toplamına hurda dahildir.")
+        sec = st.segmented_control("Bölüm", bolumler, default=bolumler[0], key="bolum") or bolumler[0]
+        g = X[X.bolum == sec]
+        birim = g.birim.iloc[0]
+        st.subheader(f"{sec}: günlük toplam ({birim})")
+        gunluk_sutun({"Toplam": g.groupby("gun").miktar.sum()}, gunler, "x_gun", birim)
+        st.subheader(f"Kalemler ({birim})")
+        yatay_sutun(g.groupby("kalem").miktar.sum(), "x_kalem", birim)
+        st.subheader("Ay ve yıl toplamları")
+        oz = R.ozet.copy()
+        oz["bolum"] = [f"{x} · {y}" if y else x for x, y in zip(oz.bolum, oz.urun)]
+        tablo(oz.drop(columns="urun").rename(columns={"bolum": "Bölüm", "gosterge": "Gösterge",
+                                                    "ay": "Ay", "yil": "Yılbaşından beri"}),
+              ondalik=1, etiket="ÜRETİM RAPORU sayfasını göster (gün filtresinden etkilenmez)")

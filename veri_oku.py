@@ -56,6 +56,26 @@ class Rapor:
     ozet: pd.DataFrame       # bolum, urun, gosterge, ay, yil
 
 
+class Hucre:
+    __slots__ = ("value",)
+
+    def __init__(self, value):
+        self.value = value
+
+
+class Sayfa:
+    """Sayfanın değerlerini bir kez okuyup hücre erişimi sağlar."""
+
+    def __init__(self, ws):
+        self.title = ws.title
+        self.satirlar = list(ws.iter_rows(values_only=True))
+        self.max_row = len(self.satirlar)
+
+    def cell(self, r, c):
+        satir = self.satirlar[r - 1] if r <= self.max_row else ()
+        return Hucre(satir[c - 1] if c <= len(satir) else None)
+
+
 def temiz(v) -> str:
     return re.sub(r"\s+", " ", str(v)).strip() if v is not None else ""
 
@@ -76,17 +96,18 @@ def okunur(s: str) -> str:
 
 
 def oku(dosya) -> Rapor:
-    wb = openpyxl.load_workbook(dosya, data_only=True)
+    # Salt okunur kip, hücre biçimlerini ve binlerce birleşik hücreyi işlemediği için çok daha hızlıdır.
+    wb = openpyxl.load_workbook(dosya, data_only=True, read_only=True)
     sayfalar = {re.sub(r"\s+", "", n): wb[n] for n in wb.sheetnames}
 
     def sayfa(ad):
         ws = sayfalar.get(re.sub(r"\s+", "", ad))
         if ws is None:
             raise ValueError(f"Excel'de '{ad}' sayfası bulunamadı.")
-        return ws
+        return Sayfa(ws)
 
     uv = sayfa("ÜRETİM-VERİMLİLİK")
-    ilk = uv["B1"].value
+    ilk = uv.cell(1, 2).value
     if not isinstance(ilk, dt.datetime):
         raise ValueError("ÜRETİM-VERİMLİLİK sayfasında B1 hücresi tarih değil.")
     ay = dt.date(ilk.year, ilk.month, 1)
