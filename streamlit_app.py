@@ -12,12 +12,14 @@ import plotly.graph_objects as go
 import streamlit as st
 from cryptography.fernet import Fernet, InvalidToken
 
+import ofis
 import veri_oku as vo
 
 KOK = Path(__file__).parent
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
          "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
-MAVI, TURUNCU, MOR = "#257de0", "#f47230", "#6b4ce0"
+MAVI, TURUNCU, LACIVERT = "#257de0", "#f47230", "#1f3a5f"
+RENK = "#6b4ce0"  # açık bölümün grafik rengi; sayfa seçilince değişir
 # Renk hatta bağlıdır, filtreyle değişmez. Sıra, yan yana renkler ayırt edilsin diye 1-2-4-3.
 HAT_RENK = {"Hat 1": MAVI, "Hat 2": TURUNCU, "Hat 4": "#00b894", "Hat 3": "#f2a600"}
 MUREKKEP, IKINCIL, IZGARA, EKSEN = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
@@ -32,6 +34,47 @@ def deneme_kaydi():
     return []
 
 
+@st.cache_data
+def gorsel(ad):
+    return "data:image/png;base64," + base64.b64encode((KOK / "gorsel" / ad).read_bytes()).decode()
+
+
+def giris_stili():
+    at = gorsel("at.png")
+    desen = "".join(f'<image href="{at}" x="{x}" y="{y}" width="84" height="58" transform="rotate(-10 {x} {y})"/>'
+                    for x, y in ((40, 60), (300, 190), (90, 330), (380, 420)))
+    cizgi_ = "".join(f'<path d="M{x} 520L{x + 230} 0" stroke="#6fa8e0" stroke-opacity=".5"/>' for x in range(-240, 520, 65))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="520" height="520"><g opacity=".2">{desen}</g>'
+           f'<g opacity=".3">{cizgi_}</g></svg>')
+    zemin = base64.b64encode(svg.encode()).decode()
+    return f"""<style>
+.stApp {{background:url(data:image/svg+xml;base64,{zemin}), radial-gradient(circle at 18% 18%, #14406a 0, transparent 42%),
+  radial-gradient(circle at 92% 88%, #0f2f50 0, transparent 38%), #0a1119;}}
+[data-testid="stHeader"] {{background:transparent;}}
+.st-key-giris_kart {{max-width:480px; margin:9vh auto 0; padding:46px 28px 26px; background:#5b9bdc;
+  clip-path:polygon(28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%, 0 28px); position:relative; isolation:isolate;}}
+.st-key-giris_kart::before {{content:""; position:absolute; inset:1.5px; background:#0f1b29; z-index:-1;
+  clip-path:polygon(27.4px 0, 100% 0, 100% calc(100% - 27.4px), calc(100% - 27.4px) 100%, 0 100%, 0 27.4px);}}
+.gb {{text-align:center; color:#fff;}} .gb .l1 {{height:44px;}} .gb .l2 {{height:23px; margin:0 0 9px 12px;}}
+.gb .kilit {{width:54px; height:54px; margin:20px auto 12px; border:1px solid #4a78a8; border-radius:14px; background:#1b2a3b;
+  display:flex; align-items:center; justify-content:center;}} .gb .kilit img {{width:22px;}}
+.gb h1 {{font-size:25px; color:#fff; padding:0; margin:0;}} .gb h1 em {{font-style:normal; color:#57a5ff;}}
+.gb p {{color:#9fb1c6; font-size:14px; margin:6px 0 4px;}}
+.st-key-giris_kart [data-testid="stForm"] {{border:0; padding:0;}}
+.st-key-giris_kart input {{color:#fff; background:#0b1520;}}
+.st-key-giris_kart [data-baseweb="input"], .st-key-giris_kart [data-baseweb="base-input"] {{background:#0b1520; border-color:#8fa6bf;}}
+.st-key-giris_kart [data-testid="stTextInputRootElement"] {{background:#0b1520; border-color:#8fa6bf;}}
+.st-key-giris_kart [data-testid="stTextInputRootElement"] button {{color:#b9c8d8; background:transparent;}}
+.st-key-giris_kart .stFormSubmitButton button {{background:#1c2938; border:1px solid #4a78a8; color:#fff; min-height:2.9rem;}}
+.st-key-giris_kart .stFormSubmitButton button:hover {{background:#24405f;}}
+.st-key-giris_kart [data-testid="stAlert"] * {{color:#ffd9d9;}}
+</style>"""
+
+
+KILIT = ('<svg viewBox="0 0 22 26"><path d="M5 11V7.5a6 6 0 0 1 12 0V11" fill="none" stroke="#57a5ff" stroke-width="3"/>'
+         '<rect x="1" y="10" width="20" height="15" rx="3" fill="#57a5ff"/></svg>')
+
+
 def giris():
     if st.session_state.get("girdi"):
         return
@@ -39,16 +82,18 @@ def giris():
         sifre = str(st.secrets["sifre"])
     except (KeyError, FileNotFoundError):
         sifre = ""
-    _, orta, _ = st.columns([1, 1.2, 1])
-    with orta:
-        st.title("Üretim Yönetim Raporu")
+    st.html(giris_stili())
+    with st.container(key="giris_kart"):
+        st.html(f'<div class="gb"><img class="l1" src="{gorsel("at.png")}" alt=""><img class="l2" '
+                f'src="{gorsel("yazi_beyaz.png")}" alt="ALBOND"><div class="kilit">{svg_resim(KILIT, "", "")}</div>'
+                f'<h1>Üretim <em>Yönetim Raporu</em></h1><p>Devam etmek için şifreyi girin.</p></div>')
         if len(sifre) < 10:
             st.error("Rapor şifresi tanımlı değil ya da 10 karakterden kısa. "
                      "Streamlit ayarlarında `sifre` değerini girin.")
             st.stop()
         with st.form("giris"):
-            yazilan = st.text_input("Şifre", type="password")
-            basildi = st.form_submit_button("Giriş yap", type="primary", width="stretch")
+            yazilan = st.text_input("Şifre", type="password", label_visibility="collapsed", placeholder="Şifre")
+            basildi = st.form_submit_button("Giriş", type="secondary", width="stretch")
         if basildi:
             hatalar = deneme_kaydi()
             simdi = time.time()
@@ -149,7 +194,7 @@ def gunluk_sutun(seriler, gunler, anahtar, birim, renkler=None, yukseklik=320):
     for ad, s in seriler.items():
         s = s.reindex(gunler).fillna(0)
         fig.add_bar(x=gunler, y=s, name=ad, customdata=[gun_adi(g) for g in gunler],
-                    marker=dict(color=(renkler or {}).get(ad, MOR),
+                    marker=dict(color=(renkler or {}).get(ad, RENK),
                                 line=dict(color="white", width=1 if len(seriler) > 1 else 0)),
                     hovertemplate=f"%{{customdata}}<br>{ad}: %{{y:,.0f}} {birim}<extra></extra>")
     fig.update_layout(barmode="stack")
@@ -157,7 +202,7 @@ def gunluk_sutun(seriler, gunler, anahtar, birim, renkler=None, yukseklik=320):
     ciz(fig, anahtar, yukseklik, lejant=len(seriler) > 1, birim_y=birim)
 
 
-def yatay_sutun(s, anahtar, birim, ondalik=0, renk=MOR, toplam=None):
+def yatay_sutun(s, anahtar, birim, ondalik=0, toplam=None):
     """Büyükten küçüğe sıralı, değer etiketli yatay sütun."""
     toplam = toplam or s.sum()  # yüzdelerin paydası
     s = s[s > 0].sort_values()
@@ -165,7 +210,7 @@ def yatay_sutun(s, anahtar, birim, ondalik=0, renk=MOR, toplam=None):
         st.info("Seçilen aralıkta kayıt yok.")
         return
     fig = go.Figure(go.Bar(
-        x=s.values, y=list(s.index), orientation="h", marker_color=renk,
+        x=s.values, y=list(s.index), orientation="h", marker_color=RENK,
         text=[f"{tr(v, ondalik)}  ({yz(100 * v / toplam, 0)})" for v in s.values],
         textposition="outside", cliponaxis=False, textfont=dict(color=MUREKKEP),
         hovertemplate=f"%{{y}}: %{{x:,.{ondalik}f}} {birim}<extra></extra>"))
@@ -306,7 +351,7 @@ def svg_resim(svg, sinif, aciklama=""):
             f'{base64.b64encode(svg.encode()).decode()}">')
 
 
-def cizgi(degerler, koyu=False):
+def cizgi(degerler, renk="#ffffff"):
     """Kartın altındaki küçük günlük eğilim çizgisi."""
     d = [float(v) for v in degerler if v is not None and not pd.isna(v)]
     if len(d) < 2:
@@ -314,7 +359,7 @@ def cizgi(degerler, koyu=False):
     alt, ust = min(d), max(d)
     n = [(300 * i / (len(d) - 1), 36 - 30 * (v - alt) / ((ust - alt) or 1)) for i, v in enumerate(d)]
     yol = " ".join(f"{x:.1f},{y:.1f}" for x, y in n)
-    r = "#33270a" if koyu else "#ffffff"
+    r = renk
     return svg_resim(f'<svg viewBox="0 0 300 40" preserveAspectRatio="none">'
             f'<polygon points="0,40 {yol} 300,40" fill="{r}" fill-opacity=".16"/>'
             f'<polyline points="{yol}" fill="none" stroke="{r}" stroke-width="2" '
@@ -349,14 +394,14 @@ def gosterge_svg(yuzde_, alt):
     x1, x2 = nokta(100, 66).split(), nokta(100, 102).split()
     return svg_resim(
             f'<svg viewBox="0 0 220 128"><path d="{yay(SON)}" fill="none" stroke="#e6e8ec" stroke-width="24"/>'
-            f'<path d="{yay(yuzde_)}" fill="none" stroke="{MOR}" stroke-width="24"/>'
+            f'<path d="{yay(yuzde_)}" fill="none" stroke="{RENK}" stroke-width="24"/>'
             f'<line x1="{x1[0]}" y1="{x1[1]}" x2="{x2[0]}" y2="{x2[1]}" stroke="#1d2b3f" stroke-width="3"/>'
             f'<text x="110" y="104" text-anchor="middle" font-size="27" font-weight="800" fill="#1d2b3f">'
             f'%{tr(yuzde_)}</text><text x="110" y="123" text-anchor="middle" font-size="9.5" fill="#5b6675">'
             f'{alt}</text></svg>', "gosterge", f"Önceki ay ortalamasının yüzde {tr(yuzde_)} kadarı")
 
 
-def halka(sayilar):
+def halka(sayilar, birim="bulgu"):
     top, ac, cevre = sum(sayilar.values()), 0, 2 * math.pi * 46
     dilim = ""
     for ad, n in sayilar.items():
@@ -371,7 +416,7 @@ def halka(sayilar):
     resim = svg_resim(
             f'<svg viewBox="0 0 130 130">{dilim}'
             f'<text x="65" y="66" text-anchor="middle" font-size="19" font-weight="700" fill="#1d2b3f">{top}</text>'
-            f'<text x="65" y="80" text-anchor="middle" font-size="9.5" fill="#5b6675">bulgu</text></svg>', "daire", f"{top} bulgu")
+            f'<text x="65" y="80" text-anchor="middle" font-size="9.5" fill="#5b6675">{birim}</text></svg>', "daire", f"{top} {birim}")
     return f'<div class="halka">{resim}<div class="acik">{satir}</div></div>'
 
 
@@ -420,7 +465,7 @@ STIL = """<style>
 [class*="st-key-ac_"] button {opacity:0; cursor:pointer;}
 [class*="st-key-kart_"]:has(button:focus-visible) {outline:3px solid #1f3a5f; outline-offset:2px; border-radius:6px;}
 [class*="st-key-panel_"] {background:#fff; border-color:#e0e3e9; border-radius:6px; padding:0 .85rem .8rem; overflow:hidden;}
-.pbas {background:#ebe9f6; margin:0 -.85rem; padding:7px 13px; display:flex; justify-content:space-between; gap:10px; font-size:13.5px; color:#1d2b3f;}
+.pbas {background:var(--acik); margin:0 -.85rem; padding:7px 13px; display:flex; justify-content:space-between; gap:10px; font-size:13.5px; color:#1d2b3f;}
 .pbas span {font-size:12px; color:#5b6675;}
 .gosterge {display:block; width:100%; max-width:290px; margin:14px auto 0;}
 .ikili {display:flex; border-top:1px solid #e6e8ec; margin-top:6px; padding-top:8px; text-align:center; color:#1d2b3f;}
@@ -436,9 +481,43 @@ STIL = """<style>
 [data-testid="stMetric"] {background:#fff;}
 [data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * {white-space:normal; overflow:visible;}
 /* Dar pencerede kutular kesilmek yerine alt satıra geçsin */
-[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"], [class*="st-key-kart_"], [class*="st-key-panel_"]) {flex-wrap:wrap;}
-[data-testid="stColumn"]:has([data-testid="stMetric"], [class*="st-key-kart_"]) {min-width:235px;}
-[data-testid="stColumn"]:has([class*="st-key-panel_"]) {min-width:min(290px, 100%);}
+[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"], [class*="st-key-kart_"], [class*="st-key-panel_"], .kt) {flex-wrap:wrap;}
+[data-testid="stColumn"]:has([class*="st-key-kart_"]) {min-width:235px;}
+[data-testid="stColumn"]:has(> [data-testid="stVerticalBlock"] .kt) {min-width:190px;}
+[data-testid="stColumn"]:has([class*="st-key-panel_"]) {min-width:min(225px, 100%);}
+[data-testid="stToolbarActionButtonIcon"] {filter:invert(1);}
+.ustbar img.a {height:25px;} .ustbar img.y {height:14px; margin-left:-7px;} .ustbar span {display:inline-block;}
+.yol {font-size:12.5px; color:#6b7686;} .yol b {color:#1d2b3f;}
+.afis {background:var(--r); color:var(--ry); border-radius:6px; padding:15px 20px; display:flex; justify-content:space-between;
+  align-items:center; gap:16px; min-height:80px;}
+.afis h2 {font-size:25px; font-weight:800; color:inherit; padding:0; margin:0; line-height:1.2;} .afis p {margin:3px 0 0; font-size:13px; opacity:.95;}
+.afis img {height:50px; opacity:.42;}
+.kt {background:#fff; border:1px solid #e0e3e9; border-radius:6px; height:126px; padding:10px 13px; position:relative; overflow:hidden; color:#1d2b3f;}
+.kt small {font-size:12.5px; color:#4b586b; display:block;} .kt .buyuk {font-size:26px;} .kt.dolu {background:var(--r); border-color:var(--r); color:var(--ry);}
+.kt.dolu small {color:inherit;} .kt .alt {font-size:11.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;} .kt .mini {height:30px;}
+.st-key-suzgec {background:linear-gradient(90deg, var(--acik), #f7f8fb 65%); border-color:var(--cizgi); border-radius:6px; padding:12px 18px 6px;}
+.arabas {display:flex; justify-content:space-between; align-items:center; color:#1d2b3f; font-size:13px;}
+.arabas b {font-size:16px;} .arabas i {font-style:normal; background:var(--r); color:var(--ry); border-radius:4px; font-size:12px; font-weight:700; padding:4px 9px; margin-left:8px;}
+.ornek {display:block; width:100%; height:56px; margin-bottom:-6px;}
+.st-key-hizli button {min-height:2rem; padding:.2rem .8rem; background:#fff; border:1px solid var(--cizgi); color:#1d2b3f;}
+.st-key-hizli button[kind="primary"] {background:var(--r); border-color:var(--r); color:var(--ry); font-weight:700;}
+.st-key-suzgec [data-testid="stButtonGroup"] button {padding:.2rem .6rem;}
+.st-key-suzgec button[kind="pillsActive"] {background:var(--r); border-color:var(--r); color:var(--ry);}
+.sonuc {font-size:15px; color:#1d2b3f;}
+.dip {border-top:1px solid #dfe3e8; margin-top:22px; padding-top:12px; display:flex; justify-content:space-between; flex-wrap:wrap; font-size:12px; color:#6b7686;}
+.st-key-ofis_dis {overflow-x:auto; border:1px solid #d5dfcf; border-radius:12px;}
+.st-key-ofis_ic {position:relative; min-width:860px; gap:0;} .ofis {display:block; width:100%;}
+[class*="st-key-kisi_"] {position:absolute !important; width:9% !important; height:16%; transform:translate(-50%,-82%); z-index:3;}
+[class*="st-key-kisi_"] * {width:100%; height:100%;} [class*="st-key-kisi_"] button {opacity:0; cursor:pointer;}
+[class*="st-key-kisi_"]:has(button:focus-visible) {outline:3px solid #1f3a5f; border-radius:8px;}
+.sk {background:#fff; border:1px solid #e0e3e9; border-radius:14px; padding:14px 16px; min-height:262px; color:#1d2b3f; font-size:12.5px;}
+.sk .yuv {width:44px; height:44px; border-radius:50%; border:2px solid; display:flex; align-items:center; justify-content:center; background:#f2f4f8;}
+.sk .yuv .smg {margin:0; font-size:22px; width:22px;} .sk h4 {font-size:15.5px; margin:8px 0 0; padding:0;} .sk .rozet {border:1px solid #e0e3e9; border-radius:12px; padding:3px 9px;}
+.sk .ik {display:flex; gap:8px; margin:9px 0;} .sk .ik div {flex:1; background:#f3f4f6; border-radius:8px; padding:7px 10px; min-width:0;}
+.sk .ik small {display:block; font-size:10px; font-weight:700; letter-spacing:.4px; color:#6b7686; text-transform:none;} .sk .ik b {font-size:16px; white-space:nowrap;}
+.sk .cub {height:5px; background:#e7e8ea; border-radius:3px; margin-bottom:4px;} .sk .cub i {display:block; height:5px; border-radius:3px;} .sk p {margin:7px 0 0; font-size:12.5px; line-height:1.45;}
+.st-key-yolcu {align-items:center; gap:.3rem;}
+@media (max-width:640px) {.afis img {display:none;}}
 @media (max-width:900px) {.ustbar span {display:none;}}
 @media (max-width:640px) {[data-testid="stMainBlockContainer"] {padding-left:.8rem; padding-right:.8rem;}
   .ustbar {padding-left:46px;}}
@@ -446,6 +525,7 @@ STIL = """<style>
 
 # ---------- Sayfa ----------
 st.html(STIL)
+st.html("<style>:root {--r:#1f3a5f; --ry:#fff; --acik:#e9edf4; --cizgi:#cfd8e4;}</style>")
 giris()
 
 liste = dosyalar()
@@ -463,19 +543,27 @@ if not raporlar:
     st.stop()
 
 MENU = {
-    "GENEL": [("ana", "Ana Sayfa", "home"), ("bulgular", "Bulgular", "notifications")],
+    "GENEL": [("ana", "Ana Sayfa", "home"), ("ofis", "Sanal Ofis", "apartment"), ("bulgular", "Bulgular", "notifications")],
     "KOMPOZİT PANEL": [("kompozit", "Üretim ve Hatlar", "factory"), ("fire", "Fire", "recycling"),
                        ("durus", "Duruş", "timer_pause")],
     "BOYAHANE": [("boya", "Boya Hattı", "format_paint"), ("toz", "Toz Boya ve Mix", "blender")],
     "DİĞER HATLAR": [("kor", "Kor Hattı", "layers"), ("dilme", "Dilme ve Boy Kesme", "content_cut"),
                      ("profil", "Profil Hatları", "view_column")],
-    "RAPORLAMA": [("toplam", "Ay ve Yıl Toplamları", "table_chart")],
+    "RAPORLAMA": [("sunum", "Aylık Sunum", "slideshow"), ("toplam", "Ay ve Yıl Toplamları", "table_chart")],
 }
+# bölüm: (zemin rengi, zemindeki yazı, grafik rengi)
+SAYFA_RENK = {"kompozit": ("#4f3fb5", "#fff", "#6b4ce0"), "fire": ("#b5321c", "#fff", "#c8452d"),
+              "durus": ("#1759a8", "#fff", "#257de0"), "boya": ("#ffc425", "#2b2208", "#c98a00"),
+              "toz": ("#a3246b", "#fff", "#b93a80"), "kor": ("#4a6b16", "#fff", "#6c9a1f"),
+              "dilme": ("#0b6e63", "#fff", "#12897b"), "profil": ("#1f3a5f", "#fff", "#3a6295")}
 ADLAR = {k: ad for grup in MENU.values() for k, ad, _ in grup}
+GRUPLAR = {k: grup for grup, ogeler in MENU.items() for k, *_ in ogeler}
 SAYFA = st.session_state.setdefault("sayfa", "ana")
+ZEMIN, YAZI, RENK = SAYFA_RENK.get(SAYFA, (LACIVERT, "#fff", "#6b4ce0"))
+st.html(f"<style>:root {{--r:{ZEMIN}; --ry:{YAZI}; --acik:color-mix(in srgb, {ZEMIN if SAYFA != 'ana' else '#4f3fb5'} 11%, #fff); "
+        f"--cizgi:color-mix(in srgb, {ZEMIN} 30%, #fff);}}</style>")
 
 with st.sidebar:
-    st.html('<div class="marka"><i></i>ALBOND</div>')
     for grup, ogeler in MENU.items():
         st.html(f'<div class="mbas">{grup}</div>')
         for k, ad, ik in ogeler:
@@ -485,21 +573,70 @@ st.html(f'<style>[data-testid="stSidebar"] .st-key-nav_{SAYFA} button {{backgrou
 
 aylar = sorted(raporlar, reverse=True)
 sol, sag = st.columns([3, 1], vertical_alignment="center")
-with sag.popover("Ay, gün ve hat seç", icon=":material/tune:", width="stretch"):
-    ay = st.selectbox("Ay", aylar, format_func=lambda a: f"{AYLAR[a.month - 1]} {a.year}")
-    R = raporlar[ay]
-    tum_gunler = sorted(R.hat.gun.unique())
-    calisan = [h for h in vo.HATLAR if R.hat[R.hat.hat == h].uretim.sum() > 0]
-    ilk, son = st.select_slider("Gün aralığı", [g.day for g in tum_gunler],
-                                value=(1, tum_gunler[-1].day), key=f"gun_{ay}")
-    secili = st.multiselect("Kompozit hatlar", vo.HATLAR, default=calisan, key=f"hat_{ay}",
-                            placeholder="Hat seçin")
+ay = sag.selectbox("Ay", aylar, format_func=lambda a: f"{AYLAR[a.month - 1]} {a.year}", label_visibility="collapsed")
+R = raporlar[ay]
+tum_gunler = sorted(R.hat.gun.unique())
+SON_GUN = tum_gunler[-1].day
+calisan = [h for h in vo.HATLAR if R.hat[R.hat.hat == h].uretim.sum() > 0]
 AY_ADI = f"{AYLAR[ay.month - 1]} {ay.year}"
-st.html(f'<div class="ustbar"><b>Üretim Yönetim Raporu</b>'
-        f'<span>Kompozit, fire, duruş, boya ve profil panosu · {AY_ADI}</span></div>')
-if not secili:
-    st.info("En az bir hat seçin.")
-    st.stop()
+# Süzgeç yalnızca bölüm sayfalarında geçerlidir; ana sayfa hep ayın tamamını gösterir.
+GUN_K, HAT_K = f"gun_{ay}", f"hat_{ay}"
+st.session_state.setdefault(GUN_K, (1, SON_GUN))  # sürgüden ayrı saklanır: sayfa değişince silinmez
+st.session_state[HAT_K] = st.session_state.get(HAT_K, calisan)
+SUZULUR, HATLI = SAYFA in SAYFA_RENK, SAYFA in ("kompozit", "fire", "durus")
+ilk, son = st.session_state[GUN_K] if SUZULUR else (1, SON_GUN)
+secili = st.session_state[HAT_K] if HATLI else calisan
+st.html(f'<div class="ustbar"><img class="a" src="{gorsel("at.png")}" alt=""><img class="y" '
+        f'src="{gorsel("yazi_beyaz.png")}" alt="ALBOND"><span>Üretim Yönetim Raporu · {AY_ADI}</span></div>')
+
+
+def banner(alt):
+    st.html(f'<div class="afis"><div><h2>{ADLAR[SAYFA]}</h2><p>{escape(alt)}</p></div>'
+            f'{svg_resim(CIZIMLER.replace("RNK", YAZI), "")}</div>')
+
+
+def aralik_sec(a, b):
+    st.session_state[GUN_K] = (a, b)
+    st.session_state["gun_surum"] = st.session_state.get("gun_surum", 0) + 1  # sürgü yeni değerle kurulsun
+
+
+def surgu_oku(anahtar):
+    st.session_state[GUN_K] = st.session_state[anahtar]
+
+
+def suzgec(seri):
+    """Hat ve gün seçimi; sürgünün üstünde o günlerin değerleri görünür."""
+    with st.container(border=True, key="suzgec"):
+        a, b = st.columns([1.35, 3.4]) if HATLI else (None, st.container())
+        if HATLI:
+            a.pills("Kompozit hatlar", vo.HATLAR, selection_mode="multi", key=HAT_K)
+        with b:
+            x, y = st.columns([2, 1], vertical_alignment="center")
+            with x.container(horizontal=True, gap="small", key="hizli"):
+                for ad, i, j in (("Tüm ay", 1, SON_GUN), ("1–10", 1, 10), ("11–20", 11, 20), (f"21–{SON_GUN}", 21, SON_GUN)):
+                    st.button(ad, key=f"hizli_{i}_{j}", on_click=aralik_sec, args=(i, j),
+                              type="primary" if (ilk, son) == (i, j) else "secondary")
+            y.html(f'<div class="arabas"><span></span><div><b>{ARALIK}</b><i>{len(gunler)} gün</i></div></div>')
+            d = [float(seri.get(g, 0) or 0) for g in tum_gunler]
+            ust, adim = max(d) or 1, 1000 / len(d)
+            st.html(svg_resim('<svg viewBox="0 0 1000 56" preserveAspectRatio="none">' + "".join(
+                f'<rect x="{i * adim + adim * .16:.1f}" y="{54 - 50 * v / ust:.1f}" width="{adim * .68:.1f}" '
+                f'height="{50 * v / ust:.1f}" fill="{RENK}" fill-opacity="{1 if ilk <= i + 1 <= son else .22}"/>'
+                for i, v in enumerate(d)) + "</svg>", "ornek"))
+            anahtar = f"surgu_{ay}_{st.session_state.get('gun_surum', 0)}"
+            if anahtar not in st.session_state:
+                st.session_state["surgu_bas"] = (ilk, son)
+            st.select_slider("Gün aralığı", [g.day for g in tum_gunler], value=st.session_state["surgu_bas"],
+                             key=anahtar, on_change=surgu_oku, args=(anahtar,), label_visibility="collapsed")
+
+
+# Afişteki çizgi resimler: panel katmanı, bobin, merdane, istif, profil
+CIZIMLER = ('<svg viewBox="0 0 400 60"><g fill="none" stroke="RNK" stroke-width="2.2">'
+            '<path d="M4 20L44 6l32 12-40 14zM4 28l32 12 40-14M4 36l32 12 40-14M4 20v16M36 32v16M76 18v16"/>'
+            '<circle cx="124" cy="30" r="25"/><circle cx="124" cy="30" r="17"/><circle cx="124" cy="30" r="8"/>'
+            '<circle cx="202" cy="17" r="12"/><circle cx="202" cy="43" r="12"/><path d="M168 30h68"/>'
+            '<path d="M258 12h60v8h-60zM258 26h60v8h-60zM258 40h60v8h-60z"/>'
+            '<path d="M344 6h10v38h40v10h-50zM354 34l12 10"/></g></svg>')
 gunler = [g for g in tum_gunler if ilk <= g.day <= son]
 tam = len(gunler) == len(tum_gunler) and set(calisan) <= set(secili)
 ARALIK = f"{ilk}–{son} {AY_ADI}" if ilk != son else f"{ilk} {AY_ADI}"
@@ -527,6 +664,9 @@ hat_ozet = pd.DataFrame([{
     if g.calisma_dk.sum() else None,
     "Üretim yapılan gün": int((g.uretim > 0).sum()),
 } for h, g in H.groupby("hat")])
+GUNLUK = H.groupby("gun")[["uretim", "fire", "calisma_dk"]].sum()
+GUNLUK = GUNLUK[GUNLUK.uretim > 0]
+TUM_HAT = R.hat[R.hat.hat.isin(secili)].groupby("gun")
 
 
 def bulgu(bolum, ad):
@@ -574,10 +714,32 @@ def kpi(k, anahtar, baslik, deger, birim, renk, b, seri, hedef, koyu=False):
         tiklanir(anahtar, f'<div class="kpi{" koyu" if koyu else ""}" style="background:{renk}">'
                  f'<div class="sat"><b>{baslik}</b>{rozet(b["durum"]) if b else ""}</div><small>{ARALIK}</small>'
                  f'<div class="sat"><div class="buyuk">{deger} <em>{birim}</em></div>{degisim_etiketi(b)}</div>'
-                 f'<small>{alt}</small>{cizgi(seri, koyu)}</div>', hedef, f"{baslik}: raporu aç")
+                 f'<small>{alt}</small>{cizgi(seri, "#33270a" if koyu else "#ffffff")}</div>', hedef, f"{baslik}: raporu aç")
 
 
-def bolum_karti(k, sayfa, renk, ik, etiket, deger, birim, alt, koyu=False):
+def kutular(liste_):
+    """Bölüm sayfasının üst kutuları; ilki dolu renklidir. (başlık, değer, birim, alt yazı, günlük seri, bulgu)"""
+    for i, (k, (baslik, deger, birim, alt, seri, b)) in enumerate(zip(st.columns(len(liste_)), liste_)):
+        b = b if tam else None
+        alt = f"{degisim_etiketi(b)} {N_ONCE} ay ort: {degerli(b, 'onceki')}" if b else escape(alt)
+        k.html(f'<div class="kt{"" if i else " dolu"}"><small>{escape(baslik)}</small><div class="buyuk">{deger} '
+               f'<em>{birim}</em></div><div class="alt">{alt}</div>{cizgi(seri, RENK if i else YAZI)}</div>')
+
+
+def gosterge_paneli(b, baslik="Önceki aylara göre"):
+    with panel(baslik):
+        if not b:
+            st.info("Önceki ay verisi yok.")
+            return
+        st.html(gosterge_svg(100 * b["deger"] / b["onceki"], f"{ONCE} = %100 (koyu çizgi)")
+                + f'<div class="ikili"><div><small>{AY_ADI}</small><b>{degerli(b)}</b></div><div><small>{ONCE}</small>'
+                  f'<b>{degerli(b, "onceki")}</b></div></div><div style="text-align:center;margin-top:8px;font-size:12.5px">'
+                  f'{degisim_etiketi(b)} &nbsp;{escape(b["ad"])}</div>')
+
+
+def bolum_karti(k, sayfa, ik, etiket, deger, birim, alt):
+    renk, _, _ = SAYFA_RENK[sayfa]
+    koyu = sayfa == "boya"
     bl = bolum_bulgulari(sayfa)
     s = sayac(bl)
     ozet = ", ".join(f"{n} {d.lower()}" for d, n in s.items() if n and d != "Normal") or ("Hepsi normal" if bl else "")
@@ -591,7 +753,7 @@ def bolum_karti(k, sayfa, renk, ik, etiket, deger, birim, alt, koyu=False):
                  sayfa, f"{ADLAR[sayfa]}: raporu aç")
 
 
-def one_cikanlar():
+def one_cikanlar():  # ** işaretleri kalın yazıdır
     toplam_gun = H.groupby("gun")[["uretim", "fire"]].sum()
     toplam_gun = toplam_gun[toplam_gun.uretim > 0]
     toplam_gun["oran"] = 100 * toplam_gun.fire / (toplam_gun.uretim + toplam_gun.fire)
@@ -612,7 +774,7 @@ def one_cikanlar():
         g = nedenli.groupby("neden").dk.sum()
         maddeler.append(f"Nedeni yazılı duruşta ilk sıra **{g.idxmax()}**: "
                         f"{tr(g.max() / 60)} saat ({yz(100 * g.max() / g.sum(), 0)}).")
-    st.markdown("\n".join(f"- {m}" for m in maddeler))
+    return maddeler
 
 
 def bolum_toplam(ad):
@@ -636,14 +798,8 @@ def ana():
     a, b, c = st.columns([2, 1, 1])
     with a, panel("Günlük kompozit üretimi (m²)", ARALIK):
         gunluk_sutun({"Sağlam üretim": H.groupby("gun").uretim.sum()}, gunler, "g_uretim", "m²", yukseklik=236)
-    with b, panel("Üretim, önceki aylara göre"):
-        u = bulgu("kompozit", "Sağlam üretim")
-        if u:
-            st.html(gosterge_svg(100 * u["deger"] / u["onceki"], f"{ONCE} = %100 (koyu çizgi)")
-                    + f'<div class="ikili"><div><small>{AY_ADI}</small><b>{degerli(u)}</b></div>'
-                      f'<div><small>{ONCE}</small><b>{degerli(u, "onceki")}</b></div></div>')
-        else:
-            st.info("Önceki ay verisi yok.")
+    with b:
+        gosterge_paneli(bulgu("kompozit", "Sağlam üretim"), "Üretim, önceki aylara göre")
     with c, panel("Bulguların dağılımı"):
         if BULGU:
             st.html(halka(sayac(BULGU)))
@@ -652,32 +808,33 @@ def ana():
 
     k = st.columns(4)
     ana_neden = F.groupby("grup").m2.sum()
-    bolum_karti(k[0], "kompozit", "#1759a8", "factory", "Sağlam üretim", tr(uretim), "m²",
+    bolum_karti(k[0], "kompozit", "factory", "Sağlam üretim", tr(uretim), "m²",
                 f"{len(sirali)} hat · {tr(saat)} saat çalışma")
-    bolum_karti(k[1], "fire", "#b5321c", "recycling", "Toplam fire", tr(fire), "m²",
+    bolum_karti(k[1], "fire", "recycling", "Toplam fire", tr(fire), "m²",
                 f"En çok: {ana_neden.idxmax()}" if len(ana_neden) else "Kayıt yok")
     dn = nedenli.groupby("neden").dk.sum()
-    bolum_karti(k[2], "durus", "#4f3fb5", "timer_pause", "Nedeni yazılı duruş", tr(nedenli.dk.sum() / 60), "saat",
+    bolum_karti(k[2], "durus", "timer_pause", "Nedeni yazılı duruş", tr(nedenli.dk.sum() / 60), "saat",
                 f"En çok: {dn.idxmax()}" if dn.sum() else "Kayıt yok")
-    bolum_karti(k[3], "boya", "#ffc425", "format_paint", "Fire oranı", yz(yuzde(B.fire.sum(), B.kg.sum()), 2), "",
-                f"{tr(B.kg.sum())} kg üretim", koyu=True)
+    bolum_karti(k[3], "boya", "format_paint", "Fire oranı", yz(yuzde(B.fire.sum(), B.kg.sum()), 2), "",
+                f"{tr(B.kg.sum())} kg üretim")
     k = st.columns(4)
-    bolum_karti(k[0], "toz", "#a3246b", "blender", "Toz boya", tr(bolum_toplam("Toz boya")), "kg",
+    bolum_karti(k[0], "toz", "blender", "Toz boya", tr(bolum_toplam("Toz boya")), "kg",
                 f"Boya mix: {tr(bolum_toplam('Boya mix'))} kg")
-    bolum_karti(k[1], "kor", "#4a6b16", "layers", "Üretim", tr(bolum_toplam("Kor hattı")), "m²", "A2 core")
-    bolum_karti(k[2], "dilme", "#0b6e63", "content_cut", "Dilme ve aktarma", tr(bolum_toplam("Dilme ve boy kesme")),
+    bolum_karti(k[1], "kor", "layers", "Üretim", tr(bolum_toplam("Kor hattı")), "m²", "A2 core")
+    bolum_karti(k[2], "dilme", "content_cut", "Dilme ve aktarma", tr(bolum_toplam("Dilme ve boy kesme")),
                 "kg", "Dilme, aktarma ve boy kesme")
     p6, p8 = bolum_toplam('6" profil'), bolum_toplam('8" profil')
-    bolum_karti(k[3], "profil", "#1f3a5f", "view_column", '6" ve 8" profil', tr(p6 + p8), "kg",
+    bolum_karti(k[3], "profil", "view_column", '6" ve 8" profil', tr(p6 + p8), "kg",
                 f'6": {tr(p6)} · 8": {tr(p8)} (hurda dahil)')
     if uretim:
         with panel("Öne çıkanlar", ARALIK):
-            one_cikanlar()
+            st.markdown("\n".join(f"- {m}" for m in one_cikanlar()))
     if BULGU:
         st.caption(KURAL)
 
 
 def bulgular_sayfasi():
+    banner(f"{AY_ADI}, önceki {N_ONCE} ayın ortalamasıyla karşılaştırıldı")
     if not BULGU:
         st.info("Bu ay için önceki aylarla kıyas yapılamıyor.")
         return
@@ -691,13 +848,23 @@ def bulgular_sayfasi():
 
 
 def kompozit():
-    k = st.columns(4)
-    k[0].metric("Sağlam üretim", f"{tr(uretim)} m²", border=True)
-    k[1].metric("Fire oranı", yz(oran, 2), border=True)
-    k[2].metric("Saatlik üretim", f"{tr((uretim + fire) / saat)} m²" if saat else "–", border=True)
-    k[3].metric("Çalışma süresi", f"{tr(saat)} saat", border=True)
-    with panel("Günlük üretim, hatlara göre (m²)", ARALIK):
-        gunluk_sutun({h: H[H.hat == h].set_index("gun").uretim for h in sirali}, gunler, "k_gun", "m²", HAT_RENK)
+    banner("Dört kompozit hattının üretimi, çalışması ve ürün dağılımı")
+    suzgec(TUM_HAT.uretim.sum())
+    if not uretim:
+        st.info("Bu seçimde kompozit üretim yok. Başka hat ya da gün seçin.")
+        return
+    tum, sa = GUNLUK.uretim + GUNLUK.fire, GUNLUK.calisma_dk / 60
+    kutular([("Sağlam üretim", tr(uretim), "m²", ARALIK, GUNLUK.uretim, bulgu("kompozit", "Sağlam üretim")),
+             ("Saatlik üretim", tr((uretim + fire) / saat) if saat else "–", "m²/saat", ARALIK, (tum / sa)[sa > 0],
+              bulgu("kompozit", "Saatlik üretim")),
+             ("Günlük ortalama", tr(uretim / len(GUNLUK)), "m²/gün", f"{len(GUNLUK)} üretim günü", GUNLUK.uretim, None),
+             ("Çalışma süresi", tr(saat), "saat", "hatların toplamı", sa, None),
+             ("En iyi gün", tr(GUNLUK.uretim.max()), "m²", gun_adi(GUNLUK.uretim.idxmax()), GUNLUK.uretim, None)])
+    a, b = st.columns([2, 1])
+    with a, panel("Günlük üretim, hatlara göre (m²)", ARALIK):
+        gunluk_sutun({h: H[H.hat == h].set_index("gun").uretim for h in sirali}, gunler, "k_gun", "m²", HAT_RENK, 270)
+    with b:
+        gosterge_paneli(bulgu("kompozit", "Sağlam üretim"))
     with panel("Hat karşılaştırması", ARALIK):
         tabloyu_yaz(hat_ozet)
     a, b = st.columns(2)
@@ -714,6 +881,19 @@ def kompozit():
 
 
 def fire_sayfasi():
+    banner("Kompozit hatlarda fire oranı, kaynakları ve nedenleri")
+    suzgec(TUM_HAT.fire.sum())
+    if not fire:
+        st.info("Bu seçimde fire kaydı yok. Başka hat ya da gün seçin.")
+        return
+    gt = 100 * GUNLUK.fire / (GUNLUK.uretim + GUNLUK.fire)
+    grup = F.groupby("grup").m2.sum()
+    kutular([("Fire oranı", yz(oran, 2), "", ARALIK, gt, bulgu("fire", "Kompozit fire oranı")),
+             ("Toplam fire", tr(fire), "m²", ARALIK, GUNLUK.fire, None),
+             ("Günlük ortalama", tr(fire / max(len(GUNLUK), 1)), "m²/gün", f"{len(GUNLUK)} üretim günü", GUNLUK.fire, None),
+             ("En kötü gün", yz(gt.max()), "", gun_adi(gt.idxmax()) if len(gt) else "", gt, None),
+             ("En büyük kaynak", yz(100 * grup.max() / grup.sum(), 0) if len(grup) else "–", "",
+              grup.idxmax() if len(grup) else "", F.groupby("gun").m2.sum(), None)])
     a, b = st.columns([1.5, 1])
     with a, panel("Fire kaynakları (m²)", ARALIK):
         yatay_sutun(F.groupby("grup").m2.sum(), "f_grup", "m²")
@@ -752,14 +932,22 @@ def fire_sayfasi():
 
 
 def durus_sayfasi():
+    banner("Kompozit hatlarda duruş süreleri ve nedenleri")
+    tum_ned = R.durus[(R.durus.neden != vo.SAYIM) & R.durus.hat.isin(secili)]
+    suzgec(tum_ned.groupby("gun").dk.sum())
+    if not secili:
+        st.info("En az bir hat seçin.")
+        return
     acik = D.merge(H[["gun", "hat", "kapali"]], on=["gun", "hat"])
     kapali_gun = H.groupby("hat").kapali.sum()
     sayim_acik = acik[(acik.neden == vo.SAYIM) & ~acik.kapali].dk.sum()
-    k = st.columns(3)
-    k[0].metric("Nedeni yazılı duruş", f"{tr(nedenli.dk.sum() / 60)} saat", border=True)
-    k[1].metric("Sayım farkı (çalışılan günlerde)", f"{tr(sayim_acik / 60)} saat", border=True)
-    k[2].metric("Üretim yapılmayan gün", " · ".join(f"{h}: {n}" for h, n in kapali_gun.items())
-                if len(kapali_gun) == 1 else f"{int(kapali_gun.sum())} hat-gün", border=True)
+    g = nedenli.groupby("gun").dk.sum() / 60
+    kutular([("Nedeni yazılı duruş", tr(nedenli.dk.sum()), "dk", ARALIK, g, bulgu("durus", "Nedeni yazılı duruş")),
+             ("Ürün değiştirme", tr(nedenli[nedenli.neden.str.startswith("Ürün")].dk.sum()), "dk", ARALIK,
+              nedenli[nedenli.neden.str.startswith("Ürün")].groupby("gun").dk.sum(), bulgu("durus", "Ürün değiştirme")),
+             ("Sayım farkı", tr(sayim_acik), "dk", "çalışılan günlerde", [], None),
+             ("Üretim yapılmayan", tr(kapali_gun.sum()), "hat-gün", ", ".join(f"{h}: {int(n)}" for h, n in kapali_gun.items()),
+              [], None)])
     with panel("Duruş nedenleri (dakika)", ARALIK):
         yatay_sutun(nedenli.groupby("neden").dk.sum(), "d_neden", "dk")
         st.caption("“Sayım farkı” bir duruş nedeni belirtmediği için bu grafiğe katılmaz. "
@@ -771,14 +959,21 @@ def durus_sayfasi():
 
 
 def boya():
-    k = st.columns(4)
-    k[0].metric("Üretim", f"{tr(B.kg.sum())} kg", border=True)
-    k[1].metric("Metraj", f"{tr(B.metraj.sum())} m", border=True)
-    k[2].metric("Fire oranı", yz(yuzde(B.fire.sum(), B.kg.sum()), 2), border=True)
-    k[3].metric("Ortalama hat hızı", f"{tr(B.metraj.sum() / B.calisma_dk.sum(), 1)} m/dk"
-                if B.calisma_dk.sum() else "–", border=True)
-    with panel("Günlük boya üretimi (kg)", ARALIK):
-        gunluk_sutun({"Üretim": B.set_index("gun").kg}, gunler, "b_gun", "kg")
+    banner("Boya hattı üretimi, hızı, firesi ve duruşları")
+    suzgec(R.boya.set_index("gun").kg)
+    c = B[B.kg > 0].set_index("gun")
+    kutular([("Üretim", tr(B.kg.sum()), "kg", ARALIK, c.kg, bulgu("boya", "Üretim")),
+             ("Metraj", tr(B.metraj.sum()), "m", ARALIK, c.metraj, None),
+             ("Fire oranı", yz(yuzde(B.fire.sum(), B.kg.sum()), 2), "", ARALIK, 100 * c.fire / (c.fire + c.kg),
+              bulgu("boya", "Fire oranı")),
+             ("Hat hızı", tr(B.metraj.sum() / B.calisma_dk.sum(), 1) if B.calisma_dk.sum() else "–", "m/dk", ARALIK,
+              (c.metraj / c.calisma_dk)[c.calisma_dk > 0], bulgu("boya", "Hat hızı")),
+             ("Duruş", tr(B.durus_dk.sum()), "dk", ARALIK, c.durus_dk, bulgu("boya", "Duruş"))])
+    a, b = st.columns([2, 1])
+    with b:
+        gosterge_paneli(bulgu("boya", "Üretim"))
+    with a, panel("Günlük boya üretimi (kg)", ARALIK):
+        gunluk_sutun({"Üretim": B.set_index("gun").kg}, gunler, "b_gun", "kg", yukseklik=270)
         t = B[B.kg > 0].copy()
         t["oran"] = 100 * t.fire / (t.fire + t.kg)
         t["gun"] = t.gun.map(gun_adi)
@@ -792,12 +987,22 @@ def boya():
     kiyas_paneli("boya")
 
 
-def diger(sayfa, bolumler, not_=""):
-    k = st.columns(len(bolumler))
-    for kol, bl in zip(k, bolumler):
-        kol.metric(bl, f"{tr(bolum_toplam(bl))} {X[X.bolum == bl].birim.iloc[0]}", border=True)
-    if not_:
-        st.caption(not_)
+def diger(sayfa, bolumler, not_):
+    banner(not_)
+    tum = R.diger[R.diger.bolum.isin(bolumler)]
+    suzgec(tum.groupby("gun").miktar.sum())
+    ku = []
+    for bl in bolumler:
+        g = X[X.bolum == bl].groupby("gun").miktar.sum()
+        birim = X[X.bolum == bl].birim.iloc[0]
+        ku.append((bl, tr(g.sum()), birim, ARALIK, g, None))
+        if (g > 0).any():
+            ku.append((f"{bl}, en iyi gün", tr(g.max()), birim, gun_adi(g.idxmax()), g, None))
+    kutular(ku)
+    gost = st.columns(len(bolum_bulgulari(sayfa)[:3]) or 1)
+    for kol, b in zip(gost, bolum_bulgulari(sayfa)[:3]):
+        with kol:
+            gosterge_paneli(b, b["ad"])
     for bl in bolumler:
         g = X[X.bolum == bl]
         birim = g.birim.iloc[0]
@@ -810,11 +1015,132 @@ def diger(sayfa, bolumler, not_=""):
 
 
 def toplamlar():
-    with panel("Excel'in ÜRETİM RAPORU sayfası", "gün ve hat seçiminden etkilenmez"):
+    banner("Excel'deki ay ve yılbaşından beri toplamları")
+    with panel("Excel'in ÜRETİM RAPORU sayfası", AY_ADI):
         oz = R.ozet.copy()
         oz["bolum"] = [f"{x} · {y}" if y else x for x, y in zip(oz.bolum, oz.urun)]
         tabloyu_yaz(oz.drop(columns="urun").rename(columns={"bolum": "Bölüm", "gosterge": "Gösterge",
                                                           "ay": "Ay", "yil": "Yılbaşından beri"}), 1)
+
+
+SORUMLU_IKON = {k: ik for g in MENU.values() for k, _, ik in g}
+ONERI = {  # bölümün en kötü bulgusu üretimle ilgiliyse ilk, değilse ikinci metin
+    "kompozit": ("Hat bazında üretim kaybını sipariş ve duruşla birlikte incele", "Hat hızlarını ürün bazında karşılaştır"),
+    "fire": ("Fire nedenlerini hat ve vardiya bazında incele", "Artan fire kaynağının kök nedenini hat ve vardiya bazında incele"),
+    "durus": ("Artan duruş nedenini gün gün incele", "Artan duruş nedeninin hangi hat ve günlerde toplandığına bak"),
+    "boya": ("Yükleme planını ve sipariş akışını gözden geçir", "Hat hızındaki düşüşü renk değişimleriyle birlikte incele"),
+    "toz": ("Üretim düşüşünün nedenini (sipariş, kapasite) netleştir", "Fire kayıtlarını incele"),
+    "kor": ("Üretim düşüşünü Hat 4'ün ihtiyacı ve stokla karşılaştır", "Duruş kayıtlarını incele"),
+    "dilme": ("Dilme düşüşünün nedenini (sipariş, bobin girişi) netleştir", "İş dağılımını incele"),
+    "profil": ("Üretim düşüşünün nedenini (sipariş, kapasite) netleştir", "Araiş hurdasını vardiya bazında izle")}
+
+
+def en_kotu_bulgu(bolum):
+    sira = [b for d in DURUM_RENK for b in sorted(bolum_bulgulari(bolum), key=lambda q: -abs(q["degisim"])) if b["durum"] == d]
+    return sira[0] if sira else None
+
+
+def degisim_yazi(b):
+    return f'{b["ad"]} %{tr(abs(b["degisim"]))} {"arttı" if b["degisim"] > 0 else "azaldı"}'
+
+
+def ofis_sayfasi():
+    banner("Her bölümün durumu tek bakışta; bir görevliye dokununca bölümünün raporu açılır")
+    durum = {k: en_kotu_durum(bolum_bulgulari(k)) for k in ofis.ODALAR}
+    s = {d: sum(v == d for v in durum.values()) for d in DURUM_RENK}
+    st.html('<div class="sonuc">' + " &nbsp; ".join(f'<span class="rozet"><i style="background:{DURUM_RENK[d]}"></i>{d} {n}</span>'
+                                                   for d, n in s.items()) + ' &nbsp; bölüm</div>')
+    konumlar = "".join(f".st-key-kisi_{k} {{left:{100 * x / ofis.EN:.2f}%; top:{100 * y / ofis.BOY:.2f}%;}}"
+                       for k in ofis.ODALAR for x, y in [ofis.konum(k)])
+    st.html(f"<style>{konumlar}</style>")
+    with st.container(key="ofis_dis"), st.container(key="ofis_ic"):
+        st.html(svg_resim(ofis.ciz(durum, gorsel("at.png")), "ofis", "Sanal ofis çizimi"))
+        for k in ofis.ODALAR:
+            st.button(f"{ADLAR[k]}: raporu aç", key=f"kisi_{k}", on_click=git, args=(k,))
+    st.markdown("#### Sorumlu kartları")
+    sec = st.radio("Durum", ["Tümü", *DURUM_RENK], horizontal=True, label_visibility="collapsed", key="ofis_durum")
+    sol_, sag_ = st.columns([2.8, 1])
+    with sag_, panel("Durum dağılımı"):
+        if sum(s.values()):
+            st.html(halka(s, "bölüm"))
+    gor = [k for k in ofis.ODALAR if sec in ("Tümü", durum[k])]
+    if not gor:
+        sol_.info("Bu durumda bölüm yok.")
+    for i in range(0, len(gor), 3):
+        for kol, k in zip(sol_.columns(3), gor[i:i + 3]):
+            bl, kotu = bolum_bulgulari(k), en_kotu_bulgu(k)
+            normal, d = sum(b["durum"] == "Normal" for b in bl), durum[k]
+            r_ = DURUM_RENK.get(d, "#8b97a8")
+            ana_b = bl[0] if bl else None
+            if not kotu:
+                oneri = "Kıyas için önceki ay verisi yok."
+            elif d == "Normal":
+                oneri = "<b>Öneri:</b> Mevcut gidişi izle"
+            else:
+                oneri = (f'<b>Öne çıkan:</b> {escape(degisim_yazi(kotu))}<br><b>Öneri:</b> '
+                         f'{ONERI[k]["üretim" not in kotu["ad"].lower() and kotu["ad"] != "Dilme"]}')
+            with kol:
+                tiklanir(f"s_{k}", f'<div class="sk"><div class="sat"><div class="yuv" style="border-color:{r_}">'
+                         f'{simge(SORUMLU_IKON[k])}</div>{rozet(d)}</div><h4>{ofis.ODALAR[k][3]}</h4>{AY_ADI}'
+                         f'<div class="ik"><div><small>{escape(ana_b["ad"]) if ana_b else "–"}</small><b>'
+                         f'{degerli(ana_b) if ana_b else "–"}</b></div><div style="flex:.55"><small>Bulgu</small><b>{len(bl)}</b></div></div>'
+                         f'<div class="cub"><i style="width:{100 * normal / max(len(bl), 1):.0f}%;background:{r_}"></i></div>'
+                         f'{normal}/{len(bl)} bulgu normal<p>{oneri}</p></div>', k, f"{ADLAR[k]}: raporu aç ")
+    st.caption("Öneriler, en belirgin bulguya göre seçilen hazır metinlerdir. " + (KURAL if BULGU else ""))
+
+
+def sunum_verisi():
+    def ilkler(s_, n=8):
+        s_ = s_[s_ > 0].sort_values(ascending=False).head(n)
+        return list(s_.index) or ["Kayıt yok"], [("Değer", list(s_.values) or [0])]
+    kart = []
+    for bolum, ad, baslik in (("kompozit", "Sağlam üretim", "Kompozit üretim"), ("fire", "Kompozit fire oranı", "Kompozit fire oranı"),
+                              ("durus", "Nedeni yazılı duruş", "Kompozit duruş"), ("boya", "Üretim", "Boya hattı üretimi")):
+        b = bulgu(bolum, ad)
+        if b:
+            kart.append((baslik, degerli(b), f"{ONCE[:-1]}: {degerli(b, 'onceki')}", b["durum"]))
+    if not kart:
+        kart = [("Kompozit üretim", f"{tr(uretim)} m²", "", ""), ("Kompozit fire oranı", yz(oran, 2), "", ""),
+                ("Kompozit duruş", f"{tr(nedenli.dk.sum())} dk", "", ""), ("Boya hattı üretimi", f"{tr(B.kg.sum())} kg", "", "")]
+
+    def satirlar(bl):
+        return [(b["ad"], degerli(b), degerli(b, "onceki"), f'{"+" if b["degisim"] > 0 else "−"}%{tr(abs(b["degisim"]), 1)}',
+                 b["durum"]) for b in bl]
+    dikkat = [b for d in ("Alarm", "Dikkat") for b in sorted(BULGU, key=lambda q: -abs(q["degisim"])) if b["durum"] == d]
+    grup, dn = F.groupby("grup").m2.sum(), nedenli.groupby("neden").dk.sum()
+    tablolar_ = [("Alarm ve dikkat listesi", [(f"{ADLAR[b['bolum']]}: {x[0]}", *x[1:]) for b, x in zip(dikkat, satirlar(dikkat))]),
+                 ("Diğer hatlar", [(f"{ADLAR[k]}: {x[0]}", *x[1:]) for k in ("toz", "kor", "dilme", "profil")
+                                   for x in satirlar(bolum_bulgulari(k))])]
+    return dict(
+        ay=AY_ADI, once=ONCE, kural=KURAL, kartlar=kart, maddeler=[m.replace("**", "") for m in one_cikanlar()] if uretim else [],
+        gunler=[str(g.day) for g in gunler], hat_renk=[HAT_RENK[h] for h in sirali],
+        gunluk=[(h, H[H.hat == h].set_index("gun").uretim.reindex(gunler).fillna(0)) for h in sirali],
+        hat_basliklar=["Hat", "Sağlam üretim (m²)", "Fire (m²)", "Fire %", "Çalışma (saat)", "Saatlik (m²)"],
+        hat_satirlar=[(x["Hat"], tr(x["Sağlam üretim (m²)"]), tr(x["Fire (m²)"]), yz(x["Fire %"]), tr(x["Çalışma (saat)"]),
+                       "–" if pd.isna(x["Saatlik üretim (m²)"]) else tr(x["Saatlik üretim (m²)"])) for _, x in hat_ozet.iterrows()],
+        urun=ilkler(U.groupby("urun").m2.sum(), 12), fire_grup=ilkler(grup), fire_neden=ilkler(F.groupby("neden").m2.sum()),
+        fire_not=f"Fire oranı {yz(oran, 2)}. En büyük kaynak: {grup.idxmax()} ({yz(100 * grup.max() / grup.sum(), 0)})." if len(grup) else "",
+        durus=ilkler(dn), durus_not=f"Toplam {tr(dn.sum() / 60)} saat. İlk sıra: {dn.idxmax()} ({yz(100 * dn.max() / dn.sum(), 0)})."
+        if dn.sum() else "Nedeni yazılı duruş yok.",
+        boya=[("Üretim (kg)", B.set_index("gun").kg)],
+        boya_not=f"Toplam {tr(B.kg.sum())} kg, fire oranı {yz(yuzde(B.fire.sum(), B.kg.sum()), 2)}, duruş {tr(B.durus_dk.sum() / 60)} saat.",
+        tablolar=[t for t in tablolar_ if t[1]])
+
+
+def sunum_sayfasi():
+    banner("Üst yönetim için, içindeki grafikler düzenlenebilen PowerPoint dosyası")
+    st.markdown(f"**{AY_ADI}** sunumu ayın tamamını kapsar: özet, üretim, ürünler, fire, duruş, boya hattı, diğer hatlar "
+                "ve alarm listesi. Başka bir ay için sağ üstteki ay kutusunu kullanın.")
+    if st.button("Sunumu hazırla", type="primary", icon=":material/slideshow:"):
+        import sunum  # yalnızca gerektiğinde yüklenir
+        with st.spinner("Sunum hazırlanıyor…"):
+            st.session_state["sunum"] = (ay, sunum.hazirla(sunum_verisi()))
+    hazir = st.session_state.get("sunum")
+    if hazir and hazir[0] == ay:
+        st.success("Sunum hazır.")
+        st.download_button("PowerPoint'i indir", hazir[1], f"ALBOND-uretim-raporu-{ay:%Y-%m}.pptx", icon=":material/download:",
+                           mime="application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        st.caption("Dosya şifresizdir; yalnızca yetkili kişilerle paylaşın.")
 
 
 with sol:
@@ -823,18 +1149,23 @@ with sol:
         st.markdown(f"**{s['Alarm']} alarm, {s['Dikkat']} dikkat.** Kutucuğa tıklayınca bölümün raporu açılır."
                     if BULGU else "Kutucuğa tıklayınca bölümün raporu açılır.")
     else:
-        st.button("Ana Sayfa", key="don", icon=":material/arrow_back:", type="tertiary", on_click=git, args=("ana",))
-        st.markdown(f"#### {ADLAR[SAYFA]}")
+        with st.container(horizontal=True, key="yolcu", vertical_alignment="center"):
+            st.button("Ana Sayfa", key="don", icon=":material/arrow_back:", type="tertiary", on_click=git, args=("ana",))
+            st.html(f'<div class="yol">› {GRUPLAR[SAYFA].replace("İ", "i").replace("I", "ı").title()} › <b>{ADLAR[SAYFA]}</b></div>')
 
 # Yalnızca açık sayfa çizilir; ötekiler ekranı yavaşlatmaz.
 if SAYFA == "ana": ana()
+elif SAYFA == "ofis": ofis_sayfasi()
+elif SAYFA == "sunum": sunum_sayfasi()
 elif SAYFA == "bulgular": bulgular_sayfasi()
 elif SAYFA == "kompozit": kompozit()
 elif SAYFA == "fire": fire_sayfasi()
 elif SAYFA == "durus": durus_sayfasi()
 elif SAYFA == "boya": boya()
-elif SAYFA == "toz": diger("toz", ["Toz boya", "Boya mix"], "Toz boya toplamına hurda dahildir.")
-elif SAYFA == "kor": diger("kor", ["Kor hattı"])
-elif SAYFA == "dilme": diger("dilme", ["Dilme ve boy kesme"])
-elif SAYFA == "profil": diger("profil", ['6" profil', '8" profil'], "Toplamlara araiş hurdası dahildir.")
+elif SAYFA == "toz": diger("toz", ["Toz boya", "Boya mix"], "Toz boya ve boya mix üretimi; toz boya toplamına hurda dahildir")
+elif SAYFA == "kor": diger("kor", ["Kor hattı"], "A2 kor üretimi, ölçülere göre")
+elif SAYFA == "dilme": diger("dilme", ["Dilme ve boy kesme"], "Dilme, aktarma ve boy kesme miktarları")
+elif SAYFA == "profil": diger("profil", ['6" profil', '8" profil'], '6" ve 8" profil üretimi; toplamlara araiş hurdası dahildir')
 else: toplamlar()
+st.html(f'<div class="dip"><span><b>ALBOND</b> · Üretim Yönetim Raporu</span><span>Kaynak: ÜRETİM-FİRE TESLİM TABLOSU · '
+        f'{AY_ADI}</span></div>')
