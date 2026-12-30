@@ -1128,7 +1128,7 @@ def sunum_verisi():
 
 
 def sunum_sayfasi():
-    banner("Üst yönetim için, içindeki grafikler düzenlenebilen PowerPoint dosyası")
+    banner("Üst yönetim için, tarayıcıda açılan tek dosyalık HTML sunum")
     st.markdown(f"**{AY_ADI}** sunumu ayın tamamını kapsar: özet, üretim, ürünler, fire, duruş, boya hattı, diğer hatlar "
                 "ve alarm listesi. Başka bir ay için sağ üstteki ay kutusunu kullanın.")
     if st.button("Sunumu hazırla", type="primary", icon=":material/slideshow:"):
@@ -1138,9 +1138,10 @@ def sunum_sayfasi():
     hazir = st.session_state.get("sunum")
     if hazir and hazir[0] == ay:
         st.success("Sunum hazır.")
-        st.download_button("PowerPoint'i indir", hazir[1], f"ALBOND-uretim-raporu-{ay:%Y-%m}.pptx", icon=":material/download:",
-                           mime="application/vnd.openxmlformats-officedocument.presentationml.presentation")
-        st.caption("Dosya şifresizdir; yalnızca yetkili kişilerle paylaşın.")
+        st.download_button("Sunumu indir (HTML)", hazir[1], f"ALBOND-uretim-raporu-{ay:%Y-%m}.html", icon=":material/download:",
+                           mime="text/html")
+        st.caption("İnen dosyaya çift tıklayınca tarayıcıda açılır; ok tuşlarıyla ilerler, içindeki düğmeyle PDF olarak "
+                   "kaydedilir. Dosya şifresizdir; yalnızca yetkili kişilerle paylaşın.")
 
 
 with sol:
